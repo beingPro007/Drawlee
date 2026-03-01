@@ -1,0 +1,22 @@
+version: "3.9"
+
+services:
+  drawly:
+    image: drawly:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: drawly
+    restart: unless-stopped
+    ports:
+      - "80:8080"    # expose on port 80 so no port needed in the URL
+    environment:
+      PORT: "8080"
+      MAX_ROOMS: "100"
+      ROUND_TIME: "80"
+      GRACE_PERIOD: "30"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

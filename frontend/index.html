@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drawly</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --border: #2a2a2a;
+      --text: #e8e8e8;
+      --muted: #555;
+      --accent: #e8ff47;
+      --correct: #47ff8a;
+      --error: #ff4747;
+      --radius: 6px;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* ─── LOBBY ─────────────────────────────────────── */
+    #lobby {
+      width: 100%;
+      max-width: 420px;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+    }
+
+    .logo {
+      font-size: 2.8rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -2px;
+      margin-bottom: 0.5rem;
+    }
+
+    .logo span {
+      color: var(--muted);
+    }
+
+    .tagline {
+      color: var(--muted);
+      font-size: 0.75rem;
+      margin-top: -1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    input::placeholder {
+      color: var(--muted);
+    }
+
+    button {
+      padding: 0.75rem 1rem;
+      border: none;
+      border-radius: var(--radius);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    button:hover {
+      opacity: 0.88;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0f0f0f;
+      width: 100%;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      width: 100%;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      color: var(--muted);
+      font-size: 0.7rem;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .error-msg {
+      color: var(--error);
+      font-size: 0.75rem;
+      display: none;
+    }
+
+    /* ─── GAME ───────────────────────────────────────── */
+    #game {
+      display: none;
+      width: 100vw;
+      height: 100vh;
+      grid-template-columns: 1fr 280px;
+      grid-template-rows: 48px 1fr 52px;
+      grid-template-areas:
+        "header  header"
+        "canvas  sidebar"
+        "input   sidebar";
+      gap: 0;
+    }
+
+    /* header */
+    #header {
+      grid-area: header;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 1.2rem;
+      gap: 1.5rem;
+    }
+
+    .header-logo {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 1rem;
+      letter-spacing: -1px;
+    }
+
+    #room-id-display {
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    #word-hint {
+      flex: 1;
+      text-align: center;
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 6px;
+      color: var(--text);
+    }
+
+    #timer {
+      font-size: 0.85rem;
+      color: var(--accent);
+      font-weight: 700;
+      min-width: 40px;
+      text-align: right;
+    }
+
+    #timer.urgent {
+      color: var(--error);
+    }
+
+    /* canvas area */
+    #canvas-area {
+      grid-area: canvas;
+      background: #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #draw-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* toolbar — only visible when drawing */
+    #toolbar {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.4rem 0.8rem;
+    }
+
+    #toolbar.visible {
+      display: flex;
+    }
+
+    .color-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.1s;
+      padding: 0;
+    }
+
+    .color-btn:hover {
+      transform: scale(1.2);
+    }
+
+    .color-btn.active {
+      border-color: var(--text);
+    }
+
+    .toolbar-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+    }
+
+    #brush-size {
+      width: 70px;
+      accent-color: var(--accent);
+    }
+
+    #clear-btn {
+      background: none;
+      color: var(--muted);
+      font-size: 0.7rem;
+      padding: 0.2rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: auto;
+    }
+
+    #clear-btn:hover {
+      color: var(--error);
+      border-color: var(--error);
+    }
+
+    /* overlay shown to guessers */
+    #canvas-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    #drawing-label {
+      background: rgba(0, 0, 0, 0.5);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 0.3rem 0.8rem;
+      border-radius: 999px;
+      display: none;
+    }
+
+    /* sidebar */
+    #sidebar {
+      grid-area: sidebar;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #players-panel {
+      padding: 0.8rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-title {
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 0.6rem;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.3rem 0;
+      font-size: 0.8rem;
+    }
+
+    .player-name {
+      color: var(--text);
+    }
+
+    .player-name.drawing::before {
+      content: '✏️ ';
+    }
+
+    .player-name.you::after {
+      content: ' (you)';
+      color: var(--muted);
+      font-size: 0.7rem;
+    }
+
+    .player-score {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    #chat-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-title-bar {
+      padding: 0.6rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.6rem 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .msg {
+      font-size: 0.75rem;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .msg .msg-name {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .msg.correct {
+      color: var(--correct);
+    }
+
+    .msg.system {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    /* bottom input */
+    #input-area {
+      grid-area: input;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 0.8rem;
+      gap: 0.6rem;
+    }
+
+    #guess-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    #guess-input:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    #send-btn {
+      background: var(--accent);
+      color: #0f0f0f;
+      padding: 0.6rem 1rem;
+      width: auto;
+      font-size: 0.8rem;
+    }
+
+    /* word choice modal */
+    #word-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    #word-modal.visible {
+      display: flex;
+    }
+
+    .modal-title {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .word-choices {
+      display: flex;
+      gap: 0.8rem;
+    }
+
+    .word-choice-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.8rem 1.4rem;
+      font-size: 1rem;
+      border-radius: var(--radius);
+      width: auto;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .word-choice-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* game over screen */
+    #gameover-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    #gameover-modal.visible {
+      display: flex;
+    }
+
+    .gameover-title {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .final-scores {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      min-width: 240px;
+    }
+
+    .final-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .play-again-btn {
+      background: var(--accent);
+      color: #0f0f0f;
+      padding: 0.75rem 2rem;
+      margin-top: 0.5rem;
+      width: auto;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ─── LOBBY ─────────────────────────────────── -->
+  <div id="lobby">
+    <div class="logo">draw<span>ly</span></div>
+    <p class="tagline">// draw. guess. win.</p>
+
+    <input id="name-input" type="text" placeholder="your name" maxlength="20" />
+    <p class="error-msg" id="error-msg">enter your name first</p>
+
+    <button class="btn-primary" onclick="createRoom()">create room</button>
+
+    <div class="divider">or join existing</div>
+
+    <input id="room-input" type="text" placeholder="room code (e.g. ABC123)" maxlength="6"
+      style="text-transform:uppercase" />
+    <button class="btn-secondary" onclick="joinRoom()">join room</button>
+  </div>
+
+  <!-- ─── GAME ──────────────────────────────────── -->
+  <div id="game">
+
+    <div id="header">
+      <span class="header-logo">drawly</span>
+      <span id="room-id-display"></span>
+      <span id="word-hint">_ _ _ _</span>
+      <span id="timer">80</span>
+    </div>
+
+    <div id="canvas-area">
+      <canvas id="draw-canvas"></canvas>
+      <div id="toolbar">
+        <button class="color-btn active" style="background:#1a1a1a" data-color="#1a1a1a"
+          onclick="setColor(this)"></button>
+        <button class="color-btn" style="background:#e8ff47" data-color="#e8ff47" onclick="setColor(this)"></button>
+        <button class="color-btn" style="background:#ff4747" data-color="#ff4747" onclick="setColor(this)"></button>
+        <button class="color-btn" style="background:#47b6ff" data-color="#47b6ff" onclick="setColor(this)"></button>
+        <button class="color-btn" style="background:#47ff8a" data-color="#47ff8a" onclick="setColor(this)"></button>
+        <button class="color-btn" style="background:#ff8c47" data-color="#ff8c47" onclick="setColor(this)"></button>
+        <button class="color-btn" style="background:#ffffff" data-color="#ffffff" onclick="setColor(this)"></button>
+        <div class="toolbar-sep"></div>
+        <input type="range" id="brush-size" min="2" max="30" value="4">
+        <div class="toolbar-sep"></div>
+        <button id="clear-btn" onclick="clearCanvas()">clear</button>
+      </div>
+      <div id="canvas-overlay">
+        <span id="drawing-label"></span>
+      </div>
+    </div>
+
+    <div id="sidebar">
+      <div id="players-panel">
+        <p class="panel-title">players</p>
+        <div id="player-list"></div>
+      </div>
+      <div id="chat-panel">
+        <div class="panel-title-bar">
+          <p class="panel-title">chat</p>
+        </div>
+        <div id="messages"></div>
+      </div>
+    </div>
+
+    <div id="input-area">
+      <input id="guess-input" type="text" placeholder="type your guess..." maxlength="100" />
+      <button id="send-btn" onclick="sendGuess()">send</button>
+    </div>
+
+  </div>
+
+  <!-- ─── WORD CHOICE MODAL ─────────────────────── -->
+  <div id="word-modal">
+    <p class="modal-title">choose your word</p>
+    <div class="word-choices" id="word-choices"></div>
+  </div>
+
+  <!-- ─── GAME OVER MODAL ───────────────────────── -->
+  <div id="gameover-modal">
+    <p class="gameover-title">game over</p>
+    <div class="final-scores" id="final-scores"></div>
+    <button class="play-again-btn" onclick="location.reload()">play again</button>
+  </div>
+
+  <script>
+    // ─── STATE ───────────────────────────────────────────
+    let ws = null
+    let myID = null
+    let myName = null
+    let roomID = null
+    let amDrawing = false
+    let players = {}
+
+    // drawing state
+    let drawing = false
+    let lastX = 0
+    let lastY = 0
+    let color = '#1a1a1a'
+    let brushSize = 4
+
+    // ─── CANVAS SETUP ────────────────────────────────────
+    const canvas = document.getElementById('draw-canvas')
+    const ctx = canvas.getContext('2d')
+
+    // canvas should have a fixed internal resolution for proper synchronization across different screen sizes
+    canvas.width = 1200
+    canvas.height = 900
+
+    function resizeCanvas() {
+      // no-op because width/height are fixed, CSS handles the rest
+    }
+
+    window.addEventListener('resize', resizeCanvas)
+
+    // ─── LOBBY ───────────────────────────────────────────
+    function getName() {
+      const name = document.getElementById('name-input').value.trim()
+      if (!name) {
+        document.getElementById('error-msg').style.display = 'block'
+        return null
+      }
+      document.getElementById('error-msg').style.display = 'none'
+      return name
+    }
+
+    function generateID() {
+      return Math.random().toString(36).substring(2, 10)
+    }
+
+    async function createRoom() {
+      const name = getName()
+      if (!name) return
+
+      const res = await fetch('/api/rooms', { method: 'POST' })
+      const data = await res.json()
+      connect(data.id, name)
+    }
+
+    function joinRoom() {
+      const name = getName()
+      if (!name) return
+
+      const code = document.getElementById('room-input').value.trim().toUpperCase()
+      if (!code) return
+
+      connect(code, name)
+    }
+
+    // ─── WEBSOCKET ───────────────────────────────────────
+    function connect(room, name) {
+      myID = generateID()
+      myName = name
+      roomID = room
+
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+      const url = `${proto}://${location.host}/ws?room=${room}&name=${encodeURIComponent(name)}&id=${myID}`
+
+      ws = new WebSocket(url)
+
+      ws.onopen = () => onConnected()
+      ws.onmessage = (e) => onMessage(JSON.parse(e.data))
+      ws.onclose = () => onDisconnected()
+      ws.onerror = (e) => console.error('ws error', e)
+    }
+
+    function onConnected() {
+      // switch to game screen
+      document.getElementById('lobby').style.display = 'none'
+      const game = document.getElementById('game')
+      game.style.display = 'grid'
+      document.getElementById('room-id-display').textContent = `room: ${roomID}`
+
+      resizeCanvas()
+      addMessage('connected to room ' + roomID, 'system')
+    }
+
+    function onDisconnected() {
+      addMessage('disconnected from server', 'system')
+    }
+
+    // ─── MESSAGE HANDLING ────────────────────────────────
+    function onMessage(msg) {
+      switch (msg.type) {
+
+        case 'player_join':
+          players[msg.payload.id] = { name: msg.payload.name, score: 0, isDrawing: false }
+          renderPlayers()
+          addMessage(msg.payload.name + ' joined', 'system')
+          break
+
+        case 'player_leave':
+          addMessage((players[msg.payload.id]?.name || '?') + ' left', 'system')
+          delete players[msg.payload.id]
+          renderPlayers()
+          break
+
+        case 'game_state':
+          // full state sync on reconnect
+          players = {}
+          msg.payload.players.forEach(p => {
+            players[p.id] = { name: p.name, score: p.score, isDrawing: p.is_drawing }
+          })
+          renderPlayers()
+          updateTimer(msg.payload.timeLeft)
+          break
+
+        case 'round_start':
+          if (msg.payload.drawerID) {
+            amDrawing = msg.payload.drawerID === myID
+            setDrawingMode(amDrawing)
+            updateDrawingLabel(msg.payload.drawer, msg.payload.drawerID)
+            if (players[msg.payload.drawerID]) {
+              Object.keys(players).forEach(id => players[id].isDrawing = false)
+              players[msg.payload.drawerID].isDrawing = true
+              renderPlayers()
+            }
+          }
+          if (msg.payload.message) {
+            addMessage(msg.payload.message, 'system')
+          }
+          break
+
+        case 'word_choices':
+          showWordChoices(msg.payload.choices)
+          break
+
+        case 'word_chosen':
+          if (msg.payload.word) {
+            // we are the drawer
+            document.getElementById('word-hint').textContent = msg.payload.word
+            document.getElementById('word-modal').classList.remove('visible')
+          } else {
+            // we are guessing
+            document.getElementById('word-hint').textContent = msg.payload.hint
+          }
+          break
+
+        case 'draw':
+          if (!amDrawing) {
+            if (msg.payload.type === 'clear') {
+              clearCanvas(true)
+            } else {
+              drawStroke(msg.payload)
+            }
+          }
+          break
+
+        case 'correct_guess':
+          if (players[msg.payload.playerID]) {
+            players[msg.payload.playerID].score += msg.payload.points
+          }
+          renderPlayers()
+          addMessage(`✓ ${msg.payload.name} guessed it! +${msg.payload.points}`, 'correct')
+          break
+
+        case 'chat':
+          addMessage(msg.payload.text, 'chat', msg.payload.name)
+          break
+
+        case 'timer_update':
+          updateTimer(msg.payload.timeLeft)
+          break
+
+        case 'round_end':
+          addMessage(`round over — word was: ${msg.payload.word}`, 'system')
+          document.getElementById('word-hint').textContent = '_ _ _ _'
+          clearCanvas(true)
+          setDrawingMode(false)
+          break
+
+        case 'game_over':
+          showGameOver(msg.payload.scores)
+          break
+      }
+    }
+
+    // ─── DRAWING ─────────────────────────────────────────
+    function setDrawingMode(isDrawer) {
+      amDrawing = isDrawer
+      const toolbar = document.getElementById('toolbar')
+      const input = document.getElementById('guess-input')
+
+      if (isDrawer) {
+        toolbar.classList.add('visible')
+        input.disabled = true
+        input.placeholder = 'you are drawing...'
+        canvas.style.cursor = 'crosshair'
+      } else {
+        toolbar.classList.remove('visible')
+        input.disabled = false
+        input.placeholder = 'type your guess...'
+        canvas.style.cursor = 'default'
+      }
+    }
+
+    function updateDrawingLabel(drawerName, drawerID) {
+      const label = document.getElementById('drawing-label')
+      if (drawerID === myID) {
+        label.style.display = 'none'
+      } else {
+        label.textContent = drawerName + ' is drawing'
+        label.style.display = 'block'
+      }
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (!amDrawing) return
+      drawing = true
+      const pos = getPos(e)
+      lastX = pos.x
+      lastY = pos.y
+    })
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (!amDrawing || !drawing) return
+      const pos = getPos(e)
+      stroke(lastX, lastY, pos.x, pos.y, color, brushSize)
+      send('draw', { x1: lastX, y1: lastY, x2: pos.x, y2: pos.y, color, size: brushSize })
+      lastX = pos.x
+      lastY = pos.y
+    })
+
+    canvas.addEventListener('mouseup', () => drawing = false)
+    canvas.addEventListener('mouseleave', () => drawing = false)
+
+    // touch support
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault()
+      if (!amDrawing) return
+      drawing = true
+      const pos = getPos(e.touches[0])
+      lastX = pos.x
+      lastY = pos.y
+    })
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault()
+      if (!amDrawing || !drawing) return
+      const pos = getPos(e.touches[0])
+      stroke(lastX, lastY, pos.x, pos.y, color, brushSize)
+      send('draw', { x1: lastX, y1: lastY, x2: pos.x, y2: pos.y, color, size: brushSize })
+      lastX = pos.x
+      lastY = pos.y
+    })
+
+    canvas.addEventListener('touchend', () => drawing = false)
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect()
+      const scaleX = canvas.width / rect.width
+      const scaleY = canvas.height / rect.height
+      return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY,
+      }
+    }
+
+    function stroke(x1, y1, x2, y2, c, size) {
+      ctx.beginPath()
+      ctx.moveTo(x1, y1)
+      ctx.lineTo(x2, y2)
+      ctx.strokeStyle = c
+      ctx.lineWidth = size
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.stroke()
+    }
+
+    function drawStroke(payload) {
+      stroke(payload.x1, payload.y1, payload.x2, payload.y2, payload.color, payload.size)
+    }
+
+    function clearCanvas(localOnly = false) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      if (!localOnly && amDrawing) {
+        send('draw', { type: 'clear' })
+      }
+    }
+
+    function setColor(btn) {
+      document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+      color = btn.dataset.color
+    }
+
+    document.getElementById('brush-size').addEventListener('input', (e) => {
+      brushSize = parseInt(e.target.value)
+    })
+
+    // ─── GUESSING ────────────────────────────────────────
+    function sendGuess() {
+      const input = document.getElementById('guess-input')
+      const text = input.value.trim()
+      if (!text) return
+
+      send('guess', { text })
+      input.value = ''
+    }
+
+    document.getElementById('guess-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendGuess()
+    })
+
+    // ─── WORD CHOICE ─────────────────────────────────────
+    function showWordChoices(choices) {
+      const modal = document.getElementById('word-modal')
+      const container = document.getElementById('word-choices')
+      container.innerHTML = ''
+
+      choices.forEach(word => {
+        const btn = document.createElement('button')
+        btn.className = 'word-choice-btn'
+        btn.textContent = word
+        btn.onclick = () => chooseWord(word)
+        container.appendChild(btn)
+      })
+
+      modal.classList.add('visible')
+    }
+
+    function chooseWord(word) {
+      send('word_chosen', { word })
+      document.getElementById('word-modal').classList.remove('visible')
+      document.getElementById('word-hint').textContent = word
+    }
+
+    // ─── UI HELPERS ──────────────────────────────────────
+    function renderPlayers() {
+      const list = document.getElementById('player-list')
+      list.innerHTML = ''
+
+      Object.entries(players).forEach(([id, p]) => {
+        const row = document.createElement('div')
+        row.className = 'player-row'
+
+        const nameEl = document.createElement('span')
+        nameEl.className = 'player-name'
+        if (p.isDrawing) nameEl.classList.add('drawing')
+        if (id === myID) nameEl.classList.add('you')
+        nameEl.textContent = p.name
+
+        const scoreEl = document.createElement('span')
+        scoreEl.className = 'player-score'
+        scoreEl.textContent = p.score
+
+        row.appendChild(nameEl)
+        row.appendChild(scoreEl)
+        list.appendChild(row)
+      })
+    }
+
+    function addMessage(text, type, name) {
+      const messages = document.getElementById('messages')
+      const div = document.createElement('div')
+      div.className = `msg ${type}`
+
+      if (name) {
+        const nameSpan = document.createElement('span')
+        nameSpan.className = 'msg-name'
+        nameSpan.textContent = name + ': '
+        div.appendChild(nameSpan)
+        div.appendChild(document.createTextNode(text))
+      } else {
+        div.textContent = text
+      }
+
+      messages.appendChild(div)
+      messages.scrollTop = messages.scrollHeight
+    }
+
+    function updateTimer(seconds) {
+      const el = document.getElementById('timer')
+      el.textContent = seconds
+      el.classList.toggle('urgent', seconds <= 10)
+    }
+
+    function showGameOver(scores) {
+      const modal = document.getElementById('gameover-modal')
+      const list = document.getElementById('final-scores')
+      list.innerHTML = ''
+
+      scores
+        .sort((a, b) => b.score - a.score)
+        .forEach(s => {
+          const row = document.createElement('div')
+          row.className = 'final-row'
+          row.innerHTML = `<span>${s.name}</span><span style="color:var(--accent)">${s.score}</span>`
+          list.appendChild(row)
+        })
+
+      modal.classList.add('visible')
+    }
+
+    // ─── WEBSOCKET SEND ──────────────────────────────────
+    function send(type, payload) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type, payload }))
+      }
+    }
+  </script>
+</body>
+
+</html>

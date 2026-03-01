@@ -28,20 +28,24 @@ fi
 ############################################################
 if ! docker compose version &>/dev/null 2>&1; then
   echo "==> Installing Docker Compose v2 plugin …"
-  if command -v dnf &>/dev/null; then
-    # Amazon Linux 2023 / RHEL-based
+  
+  # Try package manager first
+  if command -v dnf &>/dev/null && dnf list docker-compose-plugin &>/dev/null; then
     dnf install -y docker-compose-plugin
   elif command -v apt-get &>/dev/null; then
-    # Ubuntu / Debian
-    apt-get install -y docker-compose-plugin
+    apt-get update && apt-get install -y docker-compose-plugin
   else
-    # Fallback: download binary to system path
+    # Fallback: Manual download (most reliable across custom AMIs)
+    echo "==> Downloading Docker Compose binary manually …"
     ARCH=$(uname -m)
     COMPOSE_VERSION="v2.27.0"
-    curl -SL \
-      "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-${ARCH}" \
-      -o /usr/local/lib/docker/cli-plugins/docker-compose
-    chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+    # Common Docker plugin paths
+    PLUGIN_DIR="/usr/local/lib/docker/cli-plugins"
+    mkdir -p "$PLUGIN_DIR"
+    curl -SL "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-${ARCH}" -o "$PLUGIN_DIR/docker-compose"
+    chmod +x "$PLUGIN_DIR/docker-compose"
+    # Also link to /usr/local/bin for convenience
+    ln -sf "$PLUGIN_DIR/docker-compose" /usr/local/bin/docker-compose
   fi
 else
   echo "==> Docker Compose v2 already installed."

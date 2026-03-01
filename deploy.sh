@@ -1,57 +1,67 @@
 #!/usr/bin/env bash
-# deploy.sh – run once on a fresh Amazon Linux 2023 / Ubuntu EC2 instance
-# to install Docker, copy the project, build, and start drawly.
-#
-# Usage on the EC2 instance:
-#   curl -fsSL https://raw.githubusercontent.com/YOUR_USER/drawly/main/deploy.sh | bash
-# OR copy this file and run:
-#   bash deploy.sh
+# deploy.sh – install Docker + Docker Compose v2, build & start drawly
+# Tested on: Amazon Linux 2023, Ubuntu 22.04 / 24.04
+# Run as root or a user with sudo
 set -euo pipefail
 
 PROJECT_DIR="/opt/drawly"
 
 ############################################################
-# 1. Install Docker + Docker Compose plugin
+# 1. Install Docker
 ############################################################
 if ! command -v docker &>/dev/null; then
   echo "==> Installing Docker …"
-  # Works on Amazon Linux 2023 and Ubuntu 22/24
   if command -v dnf &>/dev/null; then
-    sudo dnf install -y docker
-    sudo systemctl enable --now docker
-    sudo usermod -aG docker "$USER"
+    dnf install -y docker
+    systemctl enable --now docker
   else
-    # Ubuntu / Debian path
-    curl -fsSL https://get.docker.com | sudo sh
-    sudo systemctl enable --now docker
-    sudo usermod -aG docker "$USER"
+    # Ubuntu / Debian
+    curl -fsSL https://get.docker.com | sh
+    systemctl enable --now docker
   fi
-  # Docker Compose plugin (v2)
-  DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
-  mkdir -p "$DOCKER_CONFIG/cli-plugins"
-  curl -SL \
-    "https://github.com/docker/compose/releases/download/v2.27.0/docker-compose-linux-$(uname -m)" \
-    -o "$DOCKER_CONFIG/cli-plugins/docker-compose"
-  chmod +x "$DOCKER_CONFIG/cli-plugins/docker-compose"
 else
-  echo "==> Docker already installed, skipping."
+  echo "==> Docker already installed."
 fi
 
 ############################################################
-# 2. Copy project files  (if not already there)
+# 2. Install Docker Compose v2 (system-wide plugin)
 ############################################################
-if [ ! -d "$PROJECT_DIR" ]; then
-  echo "==> Creating $PROJECT_DIR …"
-  sudo mkdir -p "$PROJECT_DIR"
-  sudo chown "$USER":"$USER" "$PROJECT_DIR"
-  # If you're running this from inside the repo:
-  cp -r . "$PROJECT_DIR"
+if ! docker compose version &>/dev/null 2>&1; then
+  echo "==> Installing Docker Compose v2 plugin …"
+  if command -v dnf &>/dev/null; then
+    # Amazon Linux 2023 / RHEL-based
+    dnf install -y docker-compose-plugin
+  elif command -v apt-get &>/dev/null; then
+    # Ubuntu / Debian
+    apt-get install -y docker-compose-plugin
+  else
+    # Fallback: download binary to system path
+    ARCH=$(uname -m)
+    COMPOSE_VERSION="v2.27.0"
+    curl -SL \
+      "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-${ARCH}" \
+      -o /usr/local/lib/docker/cli-plugins/docker-compose
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+  fi
+else
+  echo "==> Docker Compose v2 already installed."
+fi
+
+############################################################
+# 3. Copy project files (if not running from inside the repo)
+############################################################
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [ "$SCRIPT_DIR" != "$PROJECT_DIR" ]; then
+  echo "==> Copying project files to $PROJECT_DIR …"
+  mkdir -p "$PROJECT_DIR"
+  cp -r "$SCRIPT_DIR"/. "$PROJECT_DIR/"
 fi
 
 cd "$PROJECT_DIR"
 
 ############################################################
-# 3. Build image and start container
+# 4. Build image and start container
 ############################################################
 echo "==> Building Docker image …"
 docker compose build
@@ -61,5 +71,10 @@ docker compose up -d
 
 echo ""
 echo "✅  drawly is running!"
-echo "   Open http://$(curl -s ifconfig.me) in your browser."
-echo "   Logs: docker compose -f $PROJECT_DIR/docker-compose.yml logs -f"
+PUBLIC_IP=$(curl -s --connect-timeout 3 ifconfig.me 2>/dev/null || echo "<your-ec2-public-ip>")
+echo "   Open http://${PUBLIC_IP} in your browser."
+echo ""
+echo "   Useful commands:"
+echo "     Logs:    docker compose -f $PROJECT_DIR/docker-compose.yml logs -f"
+echo "     Restart: docker compose -f $PROJECT_DIR/docker-compose.yml up -d --build"
+echo "     Stop:    docker compose -f $PROJECT_DIR/docker-compose.yml down"
